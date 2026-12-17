@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แยกไฟล์ PDF โฉนด ส.ป.ก. ด้วย AI</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#f3f5f4;--pn:#fff;--ink:#1d2a27;--mut:#6b7b77;--ln:#d7dedc;--ac:#0f766e;--ac2:#0b5a54;--bad:#b42318;--badbg:#fdecea;--dup:#b45309;--dupbg:#fff4e0;--sel:#e3f2ef}
+@media(prefers-color-scheme:dark){:root{--bg:#12191a;--pn:#1a2425;--ink:#e6efed;--mut:#93a5a1;--ln:#2d3b3c;--ac:#2dd4bf;--ac2:#5eead4;--bad:#ff8a80;--badbg:#3a1e1c;--dup:#fbbf24;--dupbg:#3a2d12;--sel:#1f3735}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:'IBM Plex Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;display:flex;flex-direction:column}
+header{background:var(--pn);border-bottom:1px solid var(--ln);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{font-size:16px;margin:0;font-weight:600}
+label{color:var(--mut);font-size:12px}
+input[type=text],input[type=password]{font:inherit;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:6px 8px}
+input:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button{font:inherit;cursor:pointer;border:1px solid var(--ln);background:var(--pn);color:var(--ink);border-radius:6px;padding:6px 12px}
+button:hover:not(:disabled){border-color:var(--ac)}
+button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+@media(prefers-color-scheme:dark){button.pri{color:#06201d}}
+button.pri:hover:not(:disabled){background:var(--ac2)}
+.grp{display:flex;gap:6px;align-items:center}
+#key{width:210px}#pre{width:46px}#suf{width:80px}
+#prog{display:none;padding:8px 16px;background:var(--pn);border-bottom:1px solid var(--ln)}
+#prog progress{width:100%;height:8px;accent-color:var(--ac)}
+#log{font-size:12px;color:var(--mut);margin-top:4px;max-height:48px;overflow:auto;white-space:pre-wrap}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(380px,46%) 1fr}
+.pane{display:flex;flex-direction:column;min-height:0;background:var(--pn)}
+#left{border-right:1px solid var(--ln)}
+.bar{padding:8px 12px;border-bottom:1px solid var(--ln);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .sp{flex:1}
+#list{flex:1;overflow:auto}
+.row{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid var(--ln);cursor:pointer}
+.row:hover{background:var(--bg)}
+.row.sel{background:var(--sel)}
+.row .no{width:30px;text-align:right;color:var(--mut);font-size:12px;flex:none}
+.row .nm{flex:1;min-width:0}
+.row .pg{font-size:12px;color:var(--mut);flex:none}
+.row.bad .nm{border-color:var(--bad);background:var(--badbg)}
+.row.dup .nm{border-color:var(--dup);background:var(--dupbg)}
+.row button{padding:2px 7px;flex:none}
+.sfx{color:var(--mut);flex:none}
+#pager{padding:8px;border-top:1px solid var(--ln);display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+#pager button{min-width:34px;padding:4px 8px}
+#pager button.cur{background:var(--ac);border-color:var(--ac);color:#fff}
+#pvh{padding:10px 16px;border-bottom:1px solid var(--ln);font-weight:500;min-height:41px}
+#pv{flex:1;overflow:auto;padding:16px;background:var(--bg)}
+#pv canvas{display:block;width:100%;max-width:820px;margin:0 auto 14px;background:#fff;box-shadow:0 0 0 1px var(--ln)}
+.empty{color:var(--mut);padding:28px 16px;text-align:center}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#left{border-right:0;border-bottom:1px solid var(--ln)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>แยกไฟล์ PDF โฉนด ส.ป.ก.</h1>
+  <div class="grp"><label for="key">Gemini API Key</label><input id="key" type="password" placeholder="วางคีย์จาก aistudio.google.com/apikey"></div>
+  <div class="grp"><label>ชื่อไฟล์:</label><input id="pre" type="text" value="55"><span class="sfx">_ระวาง_แปลง_</span><input id="suf" type="text" value="4-168"></div>
+  <input id="file" type="file" accept="application/pdf" multiple hidden>
+  <button class="pri" id="up">อัปโหลด PDF</button>
+</header>
+<div id="prog"><progress id="bar" value="0" max="1"></progress><div id="log"></div></div>
+<main>
+  <section class="pane" id="left">
+    <div class="bar">
+      <input type="checkbox" id="all" title="เลือกทั้งหน้านี้">
+      <span id="cnt">ยังไม่มีไฟล์</span>
+      <span id="warn" style="color:var(--bad)"></span>
+      <span class="sp"></span>
+      <button id="selAll">เลือกทั้งหมด</button>
+      <button id="selNone">ล้าง</button>
+    </div>
+    <div id="list"><div class="empty">อัปโหลด PDF เพื่อให้ AI อ่านและแยกไฟล์<br>1 โฉนด = หน้าหน้า + หน้าสารบัญทะเบียน (แยกอัตโนมัติ)</div></div>
+    <div id="pager"></div>
+    <div class="bar">
+      <button class="pri" id="dlSel" disabled>โหลดเฉพาะที่ติ๊ก</button>
+      <button class="pri" id="dlAll" disabled>โหลดทั้งหมด</button>
+    </div>
+  </section>
+  <section class="pane">
+    <div id="pvh">ตัวอย่างไฟล์</div>
+    <div id="pv"><div class="empty">คลิกชื่อไฟล์ทางซ้ายเพื่อดูภาพเปรียบเทียบ</div></div>
+  </section>
+</main>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ลำดับโมเดล: ตัวแรกที่ใช้ได้จะถูกเรียกก่อน ถ้าเต็มโควตา/ไม่มีโมเดลจะข้ามไปตัวถัดไป และวนกลับมาเมื่อพ้นช่วงพัก
+const MODELS=[
+  "gemini-3.5-flash-lite", // โควตาฟรีสูงสุดในกลุ่ม Gemini 3 (ตามรายงานราว 500 ครั้ง/วัน)
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",      // ฉลาดสุด แต่โควตาฟรีต่ำมาก (ตามรายงานราว 20 ครั้ง/วัน) จึงเอาไว้หลัง
+  "gemini-3.6-flash",
+  "gemini-2.5-flash-lite", // รุ่นเก่า ใช้ได้เฉพาะโปรเจกต์ที่เคยใช้งาน ไว้เป็นตัวกันเหนียว (ถ้าใช้ไม่ได้ระบบจะข้ามเอง)
+  "gemini-2.5-flash"
+];
+const PER=50, BATCH=4, AI_PX=1600;
+const $=id=>document.getElementById(id);
+const h=(t,p={},...c)=>{const e=document.createElement(t);Object.assign(e,p);e.append(...c);return e;};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const cool={};
+let sources=[],docs=[],page=1,sel=null,tok=0,uid=0,busy=false;
+
+$('key').value=localStorage.getItem('gkey')||'';
+$('key').onchange=()=>localStorage.setItem('gkey',$('key').value.trim());
+$('up').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)start(f);};
+
+const num=s=>String(s??'').replace(/[๐-๙]/g,d=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(d));
+const clean=s=>num(s).replace(/[\s\\/:*?"<>|]+/g,'');
+const log=m=>{const l=$('log');l.textContent+=m+'\n';l.scrollTop=l.scrollHeight;};
+
+// ---------- Gemini ----------
+async function gemini(parts){
+  const key=$('key').value.trim();
+  for(let round=0;round<3;round++){
+    const avail=MODELS.filter(m=>!(cool[m]>Date.now()));
+    if(!avail.length){
+      const w=Math.min(...MODELS.map(m=>cool[m]))-Date.now();
+      if(w>70000)throw new Error('ทุกโมเดลเต็มโควตา ลองใหม่ภายหลัง');
+      log(`ทุกโมเดลพัก รอ ${Math.ceil(w/1000)} วินาที...`);await sleep(w+500);continue;
+    }
+    for(const m of avail){
+      try{
+        const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
+          method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+          body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+        const j=await r.json().catch(()=>({}));
+        if(!r.ok){
+          const msg=j.error?.message||String(r.status);
+          if(r.status===400&&/API key/i.test(msg)||r.status===403&&/key|permission/i.test(msg)&&!/model/i.test(msg)){const e=new Error('API Key ไม่ถูกต้อง หรือไม่มีสิทธิ์ใช้งาน');e.fatal=true;throw e;}
+          cool[m]=Date.now()+(r.status===404?864e5:/per.?day/i.test(msg)?216e5:r.status===429?65e3:3e4);
+          log(`⚠ ${m}: ${r.status} สลับไปโมเดลถัดไป`);continue;
+        }
+        const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+        const data=JSON.parse(t.replace(/```json|```/g,'').trim());
+        if(!Array.isArray(data))throw new Error('รูปแบบผลลัพธ์ไม่ถูกต้อง');
+        $('bar').dataset.model=m;return data;
+      }catch(e){
+        if(e.fatal)throw e;
+        cool[m]=Date.now()+3e4;log(`⚠ ${m}: ${e.message} สลับไปโมเดลถัดไป`);
+      }
+    }
+  }
+  throw new Error('เรียก AI ไม่สำเร็จ');
+}
+
+const PROMPT=n=>`ภาพที่แนบมา ${n} ภาพ เรียงตามลำดับ เป็นหน้าสแกนของ "โฉนดเพื่อการเกษตร" (ส.ป.ก.) ประเทศไทย
+ตอบเป็น JSON array ความยาว ${n} ตามลำดับภาพ แต่ละช่องรูปแบบ {"type":"front"|"back","sheet":"","plot":"","deed":""}
+- type "front" = หน้าโฉนดที่มีตราครุฑ มีบรรทัด "ตำแหน่งที่ดิน / แปลงเลขที่ / ระวาง ส.ป.ก./กลุ่มที่"
+- type "back" = หน้า "สารบัญทะเบียนโฉนดเพื่อการเกษตร" ที่เป็นตารางจดทะเบียน
+- sheet = ค่าหลัง "ระวาง ส.ป.ก./กลุ่มที่" คัดลอกตามที่ปรากฏทุกตัวอักษร รวมเลขโรมัน (เช่น 5146III7270, 1236)
+- plot = ค่าหลัง "แปลงเลขที่"
+- deed = เลขที่โฉนด (หน้า front อยู่มุมขวาบนใต้ "สารบัญทะเบียนโฉนดเพื่อการเกษตร" ส่วนหน้า back อยู่หลัง "โฉนดเพื่อการเกษตรเลขที่")
+- ถ้าช่องไหนไม่มีในหน้านั้นให้ใส่ "" ใช้เลขอารบิกเท่านั้น ไม่ต้องอธิบายเพิ่ม`;
+
+async function pageCanvas(pdf,n,maxPx){
+  const p=await pdf.getPage(n),v1=p.getViewport({scale:1});
+  const v=p.getViewport({scale:maxPx/Math.max(v1.width,v1.height)});
+  const c=document.createElement('canvas');c.width=v.width;c.height=v.height;
+  await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return c;
+}
+
+// ---------- อ่านและแยกไฟล์ ----------
+async function start(files){
+  if(busy)return;
+  if(!$('key').value.trim()){alert('กรุณาใส่ Gemini API Key ก่อน (ขอฟรีที่ aistudio.google.com/apikey)');return;}
+  localStorage.setItem('gkey',$('key').value.trim());
+  busy=true;$('up').disabled=true;sources=[];docs=[];sel=null;page=1;tok++;
+  $('prog').style.display='block';$('log').textContent='';render();
+  const pre=clean($('pre').value),suf=clean($('suf').value);
+  try{
+    let total=0,done=0;const loaded=[];
+    for(const f of files){
+      const bytes=new Uint8Array(await f.arrayBuffer());
+      const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+      const s={name:f.name,bytes,pdf,n:pdf.numPages};sources.push(s);loaded.push(s);total+=s.n;
+    }
+    $('bar').max=total;
+    for(const s of loaded){
+      const res=[];
+      for(let i=1;i<=s.n;i+=BATCH){
+        const nums=[];for(let k=i;k<Math.min(i+BATCH,s.n+1);k++)nums.push(k);
+        $('bar').value=done;
+        log(`${s.name}: อ่านหน้า ${nums[0]}-${nums[nums.length-1]} / ${s.n} (${$('bar').dataset.model||MODELS[0]})`);
+        const parts=[{text:PROMPT(nums.length)}];
+        for(const n of nums){const c=await pageCanvas(s.pdf,n,AI_PX);parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.82).split(',')[1]}});}
+        let out=[];
+        try{out=await gemini(parts);}catch(e){if(e.fatal)throw e;log('✖ อ่านไม่สำเร็จ: '+e.message+' (ไปแก้ชื่อเองได้)');}
+        nums.forEach((n,k)=>res[n-1]=out[k]||{type:'?'});
+        done+=nums.length;
+      }
+      docs.push(...group(s,res,pre,suf));
+      render();
+    }
+    $('bar').value=total;log(`✔ เสร็จแล้ว ได้ ${docs.length} ไฟล์ — ตรวจชื่อทางซ้าย เทียบกับภาพทางขวา`);
+  }catch(e){log('✖ '+e.message);alert(e.message);}
+  busy=false;$('up').disabled=false;render();
+}
+
+function group(src,res,pre,suf){
+  const out=[];let cur=null;
+  res.forEach((r,i)=>{
+    const n=i+1,deed=clean(r.deed);
+    if(r.type==='back'&&cur&&(!deed||!cur.deed||deed===cur.deed)){cur.pages.push(n);if(!cur.deed)cur.deed=deed;return;}
+    const front=r.type==='front';
+    cur={id:++uid,src,pages:[n],deed,checked:false,
+      name:front?[pre,clean(r.sheet),clean(r.plot),suf].join('_'):''};
+    out.push(cur);
+  });
+  return out;
+}
+
+// ---------- แสดงรายการ ----------
+const valid=n=>n.trim()&&!/__|^_|_$/.test(n)&&!/[\\/:*?"<>|]/.test(n);
+function row(d){
+  const cb=h('input',{type:'checkbox',checked:d.checked,onclick:e=>{e.stopPropagation();d.checked=cb.checked;count();}});
+  const inp=h('input',{type:'text',value:d.name,className:'nm',spellcheck:false,
+    oninput:()=>{d.name=inp.value;flags();},onfocus:()=>pick(d),
+    onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();step(d,e.shiftKey?-1:1);}}});
+  const mg=h('button',{title:'รวมเข้ากับไฟล์ก่อนหน้า (กรณี AI แยกผิด)',textContent:'⤴',onclick:e=>{e.stopPropagation();merge(d);}});
+  d.el=h('div',{className:'row'+(sel===d?' sel':''),onclick:()=>pick(d)},cb,
+    h('span',{className:'no',textContent:docs.indexOf(d)+1}),inp,h('span',{className:'sfx',textContent:'.pdf'}),
+    h('span',{className:'pg',textContent:d.pages.length+' หน้า'}),mg);
+  return d.el;
+}
+function render(){
+  const tp=Math.max(1,Math.ceil(docs.length/PER));page=Math.min(Math.max(1,page),tp);
+  const L=$('list');L.replaceChildren();
+  if(!docs.length)L.append(h('div',{className:'empty',textContent:busy?'กำลังอ่านไฟล์...':'อัปโหลด PDF เพื่อให้ AI อ่านและแยกไฟล์'}));
+  docs.slice((page-1)*PER,page*PER).forEach(d=>L.append(row(d)));
+  // pager
+  const P=$('pager');P.replaceChildren();
+  if(docs.length){
+    let e=Math.min(tp,Math.max(1,page-2)+4),s=Math.max(1,e-4);
+    const b=(t,p,cur)=>P.append(h('button',{textContent:t,className:cur?'cur':'',disabled:!cur&&(p<1||p>tp||p===page),onclick:()=>{page=p;render();}}));
+    b('<<',1);b('<',page-1);for(let i=s;i<=e;i++)b(i,i,i===page);b('>',page+1);b('>>',tp);
+  }
+  flags();count();
+}
+function flags(){
+  const c={};docs.forEach(d=>{const k=d.name.trim().toLowerCase();c[k]=(c[k]||0)+1;});
+  let w=0;
+  docs.forEach(d=>{const bad=!valid(d.name),dup=!bad&&c[d.name.trim().toLowerCase()]>1;if(bad||dup)w++;
+    if(d.el&&d.el.isConnected){d.el.classList.toggle('bad',bad);d.el.classList.toggle('dup',dup);}});
+  $('warn').textContent=w?`⚠ ต้องตรวจ ${w} ไฟล์`:'';
+}
+function count(){
+  const n=docs.filter(d=>d.checked).length;
+  $('cnt').textContent=docs.length?`${docs.length} ไฟล์ · เลือก ${n}`:'ยังไม่มีไฟล์';
+  $('dlAll').disabled=!docs.length;$('dlSel').disabled=!n;
+  const pd=docs.slice((page-1)*PER,page*PER);$('all').checked=pd.length>0&&pd.every(d=>d.checked);
+}
+$('all').onchange=e=>{docs.slice((page-1)*PER,page*PER).forEach(d=>{d.checked=e.target.checked;if(d.el)d.el.querySelector('input').checked=d.checked;});count();};
+$('selAll').onclick=()=>{docs.forEach(d=>d.checked=true);render();};
+$('selNone').onclick=()=>{docs.forEach(d=>d.checked=false);render();};
+
+function merge(d){
+  const i=docs.indexOf(d),p=docs[i-1];
+  if(!p||p.src!==d.src){alert('ไม่มีไฟล์ก่อนหน้าให้รวม');return;}
+  p.pages=[...p.pages,...d.pages].sort((a,b)=>a-b);docs.splice(i,1);
+  if(sel===d)sel=null;render();pick(p,true);
+}
+function step(d,dir){
+  const i=docs.indexOf(d)+dir;if(i<0||i>=docs.length)return;
+  page=Math.floor(i/PER)+1;render();docs[i].el.querySelector('.nm').focus();
+  docs[i].el.scrollIntoView({block:'nearest'});
+}
+
+// ---------- ตัวอย่างไฟล์ ----------
+async function pick(d,force){
+  if(sel===d&&!force)return;
+  sel=d;docs.forEach(x=>x.el&&x.el.classList.toggle('sel',x===d));
+  const t=++tok,box=$('pv');
+  $('pvh').textContent=`${d.src.name} · หน้า ${d.pages.join(', ')}`;
+  box.replaceChildren(h('div',{className:'empty',textContent:'กำลังโหลดภาพ...'}));
+  const cs=[];
+  for(const n of d.pages){
+    const c=await pageCanvas(d.src.pdf,n,1500);
+    if(t!==tok)return;cs.push(c);
+  }
+  box.replaceChildren(...cs);box.scrollTop=0;
+}
+
+// ---------- ดาวน์โหลด ----------
+function save(blob,name){const a=h('a',{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);}
+async function cut(d){
+  const s=d.src;s.lib=s.lib||PDFLib.PDFDocument.load(s.bytes,{ignoreEncryption:true});
+  const out=await PDFLib.PDFDocument.create();
+  (await out.copyPages(await s.lib,d.pages.map(n=>n-1))).forEach(p=>out.addPage(p));
+  return out.save();
+}
+async function download(list){
+  if(!list.length||busy)return;
+  const bad=list.filter(d=>!valid(d.name)).length;
+  if(bad&&!confirm(`มี ${bad} ไฟล์ที่ชื่อไม่ถูกต้อง (ว่าง/ขีดล่างซ้อน) โหลดต่อหรือไม่?`))return;
+  busy=true;['dlAll','dlSel'].forEach(i=>$(i).disabled=true);$('prog').style.display='block';$('bar').max=list.length;$('bar').value=0;
+  try{
+    const used={};const nm=d=>{let b=clean(d.name)||('unnamed_'+(docs.indexOf(d)+1)),k=b.toLowerCase();used[k]=(used[k]||0)+1;return (used[k]>1?`${b}_${used[k]}`:b)+'.pdf';};
+    if(list.length===1){save(new Blob([await cut(list[0])],{type:'application/pdf'}),nm(list[0]));}
+    else{
+      const z=new JSZip();
+      for(let i=0;i<list.length;i++){log(`สร้างไฟล์ ${i+1}/${list.length}`);z.file(nm(list[i]),await cut(list[i]));$('bar').value=i+1;await sleep(0);}
+      save(await z.generateAsync({type:'blob',compression:'STORE'}),'split_pdf.zip');
+    }
+    log(`✔ ดาวน์โหลด ${list.length} ไฟล์แล้ว`);
+  }catch(e){log('✖ '+e.message);alert('สร้างไฟล์ไม่สำเร็จ: '+e.message);}
+  busy=false;count();
+}
+$('dlAll').onclick=()=>download(docs);
+$('dlSel').onclick=()=>download(docs.filter(d=>d.checked));
+render();
+</script>
+</body>
+</html>
