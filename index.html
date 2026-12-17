@@ -25,6 +25,8 @@ button:disabled{opacity:.5;cursor:default}
 button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
 @media(prefers-color-scheme:dark){button.pri{color:#06201d}}
 button.pri:hover:not(:disabled){background:var(--ac2)}
+button.dng{color:var(--bad);margin-left:auto}
+button.dng:hover:not(:disabled){border-color:var(--bad);background:var(--badbg)}
 .grp{display:flex;gap:6px;align-items:center}
 #key{width:210px}#pre{width:46px}#suf{width:80px}
 #prog{display:none;padding:8px 16px;background:var(--pn);border-bottom:1px solid var(--ln)}
@@ -80,6 +82,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(380px,46%) 1f
     <div class="bar">
       <button class="pri" id="dlSel" disabled>โหลดเฉพาะที่ติ๊ก</button>
       <button class="pri" id="dlAll" disabled>โหลดทั้งหมด</button>
+      <button class="dng" id="del" disabled>ลบที่ติ๊ก</button>
     </div>
   </section>
   <section class="pane">
@@ -253,12 +256,18 @@ function flags(){
 function count(){
   const n=docs.filter(d=>d.checked).length;
   $('cnt').textContent=docs.length?`${docs.length} ไฟล์ · เลือก ${n}`:'ยังไม่มีไฟล์';
-  $('dlAll').disabled=!docs.length;$('dlSel').disabled=!n;
+  $('dlAll').disabled=!docs.length;$('dlSel').disabled=!n;$('del').disabled=!n;
   const pd=docs.slice((page-1)*PER,page*PER);$('all').checked=pd.length>0&&pd.every(d=>d.checked);
 }
 $('all').onchange=e=>{docs.slice((page-1)*PER,page*PER).forEach(d=>{d.checked=e.target.checked;if(d.el)d.el.querySelector('input').checked=d.checked;});count();};
 $('selAll').onclick=()=>{docs.forEach(d=>d.checked=true);render();};
 $('selNone').onclick=()=>{docs.forEach(d=>d.checked=false);render();};
+$('del').onclick=()=>{
+  const n=docs.filter(d=>d.checked).length;
+  if(!n||busy||!confirm(`ลบ ${n} ไฟล์ที่ติ๊กออกจากรายการ?\n(ไม่กระทบไฟล์ PDF ต้นฉบับของคุณ)`))return;
+  if(sel&&sel.checked){sel=null;tok++;$('pvh').textContent='ตัวอย่างไฟล์';$('pv').replaceChildren(h('div',{className:'empty',textContent:'คลิกชื่อไฟล์ทางซ้ายเพื่อดูภาพเปรียบเทียบ'}));}
+  docs=docs.filter(d=>!d.checked);render();
+};
 
 function merge(d){
   const i=docs.indexOf(d),p=docs[i-1];
